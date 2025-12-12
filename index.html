@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O Quase - Desafio Diário</title>
+    <style>
+        :root {
+            --main-color: #3498db;
+            --success-color: #2ecc71;
+            --danger-color: #e74c3c;
+            --bg-color: #ecf0f1;
+            --card-color: #ffffff;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding-bottom: 70px; 
+        }
+
+        .container {
+            width: 90%;
+            max-width: 600px;
+            margin-top: 20px;
+            padding: 20px;
+            background-color: var(--card-color);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: var(--main-color);
+            text-align: center;
+        }
+
+        #question-box {
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-bottom: 2px solid #bdc3c7;
+        }
+
+        #input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        #guess-input {
+            flex-grow: 1;
+            padding: 12px;
+            font-size: 1em;
+            border: 2px solid #bdc3c7;
+            border-radius: 6px;
+        }
+
+        #submit-button {
+            padding: 12px 20px;
+            font-size: 1em;
+            background-color: var(--main-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #submit-button:hover:not(:disabled) {
+            background-color: #2980b9;
+        }
+        
+        #submit-button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+
+        #proximity-feedback {
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            min-height: 40px;
+            color: var(--text-color);
+            transition: background-color 0.5s;
+            background-color: #f8f8f8;
+            border: 1px dashed #ccc;
+        }
+        
+        #banner-fixed {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background-color: #f39c12;
+            color: white;
+            text-align: center;
+            line-height: 60px;
+            font-weight: bold;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+        }
+        
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        #modal-content {
+            background: var(--card-color);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+        }
+
+        #result-text {
+            font-size: 1.8em;
+            margin-bottom: 15px;
+            color: var(--success-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>O Quase</h1>
+	<div id="content-description" style="font-size: 14px; color: var(--text-color); margin-bottom: 20px; text-align: left; padding: 10px; background-color: #f7f9fb; border-radius: 5px;">
+        <h3 style="color: var(--main-color); margin-top: 0;">🎯 A Caçada pela Proximidade</h3>
+        <p>
+            O Quase é o seu desafio diário de conhecimento. Diferente de um quiz tradicional, nós não dizemos se você acertou ou errou, mas sim o <b>quão perto</b> sua resposta está da verdade. Essa proximidade percentual é calculada através de um algoritmo de comparação textual complexo (Distância de Levenshtein).
+        </p>
+        <p>
+            A persistência é a chave! Use o percentual de proximidade para ajustar seu palpite e atingir a marca de 100% no menor número de tentativas e no menor tempo possível. Um novo desafio é liberado todos os dias!
+        </p>
+   	 </div>
+    	```
+        <div id="question-box"></div>
+
+        <div id="input-container">
+            <input type="text" id="guess-input" placeholder="Digite sua resposta..." autofocus>
+            <button id="submit-button">Tentar</button>
+        </div>
+        
+        <div id="proximity-feedback">Aguardando seu primeiro palpite...</div>
+    </div>
+    
+    <div id="banner-fixed">
+        [Placeholder: Banner de Anúncio Fixo 728x90]
+    </div>
+
+    <div id="modal-overlay">
+        <div id="modal-content">
+            <div id="result-text"></div>
+            <p id="stats-text"></p>
+            <button onclick="closeModal()">Jogar amanhã novamente (ou reiniciar)</button>
+            <button onclick="shareResult()">Compartilhar 🧠</button>
+            <p style="margin-top: 20px; color: var(--danger-color);">[Placeholder: Anúncio Intersticial de 5 segundos]</p>
+        </div>
+    </div>
+
+
+    <script>
+        // --- 1. CONFIGURAÇÃO DO JOGO: BANCO DE 100 PERGUNTAS ---
+        const QUESTION_POOL = [
+            // Categoria: Geografia e Cidades (1-20)
+            { question: "Qual é o rio mais longo do mundo?", answer: "AMAZONAS" },
+            { question: "Qual é a capital da Austrália?", answer: "CANBERRA" },
+            { question: "Qual é o maior deserto do mundo (não polar)?", answer: "SAARA" },
+            { question: "Qual montanha é o ponto mais alto da África?", answer: "KILIMANJARO" },
+            { question: "Qual país é o maior em área territorial?", answer: "RUSSIA" },
+            { question: "Em qual continente fica o Egito?", answer: "AFRICA" },
+            { question: "Qual é a capital do Canadá?", answer: "OTTAWA" },
+            { question: "Qual país tem o maior número de fusos horários?", answer: "FRANCA" },
+            { question: "Qual é o mar mais salgado do mundo?", answer: "MAR MORTO" },
+            { question: "A Grande Muralha está localizada em qual país?", answer: "CHINA" },
+            { question: "Qual cidade é conhecida como a 'Cidade Eterna'?", answer: "ROMA" },
+            { question: "Qual é o menor país do mundo em área?", answer: "VATICANO" },
+            { question: "Onde fica a Torre de Pisa?", answer: "ITALIA" },
+            { question: "Qual é o único continente sem vulcões ativos?", answer: "AUSTRALIA" },
+            { question: "Qual é o maior lago de água doce do mundo em volume?", answer: "BAICAL" },
+            { question: "O Monte Fuji fica em qual país?", answer: "JAPAO" },
+            { question: "Qual é a capital da Espanha?", answer: "MADRI" },
+            { question: "O Canal do Panamá conecta quais oceanos?", answer: "ATLANTICO" },
+            { question: "Qual é o continente mais povoado?", answer: "ASIA" },
+            { question: "Qual a capital da Argentina?", answer: "BUENOS AIRES" },
+
+            // Categoria: Ciência e Natureza (21-40)
+            { question: "Qual é o menor planeta do sistema solar?", answer: "MERCURIO" },
+            { question: "Qual é o elemento químico mais abundante no universo?", answer: "HIDROGENIO" },
+            { question: "Qual é o símbolo químico do ouro?", answer: "AU" },
+            { question: "Quantos ossos tem um ser humano adulto?", answer: "206" },
+            { question: "Qual gás as plantas absorvem para a fotossíntese?", answer: "DIOXIDO DE CARBONO" },
+            { question: "Qual a unidade de medida de força no Sistema Internacional?", answer: "NEWTON" },
+            { question: "Qual é a estrela mais próxima da Terra?", answer: "SOL" },
+            { question: "Qual é a principal função do DNA?", answer: "HEREDITARIEDADE" },
+            { question: "Qual a velocidade da luz no vácuo em quilômetros por segundo?", answer: "300000" },
+            { question: "Qual é a camada mais externa da Terra?", answer: "CROSTA" },
+            { question: "Quem propôs a Teoria da Relatividade?", answer: "EINSTEIN" },
+            { question: "O que mede o sismógrafo?", answer: "TERREMOTOS" },
+            { question: "Qual é o único mamífero que pode voar?", answer: "MORCEGO" },
+            { question: "Qual o nome da energia armazenada em uma bateria?", answer: "QUIMICA" },
+            { question: "Qual o processo de transformação de água líquida em vapor?", answer: "EVAPORACAO" },
+            { question: "Qual a fórmula química da água?", answer: "H2O" },
+            { question: "Qual a cor do Sol vista do espaço?", answer: "BRANCO" },
+            { question: "Qual animal terrestre é o mais rápido?", answer: "CHITA" },
+            { question: "Qual órgão humano bombeia o sangue?", answer: "CORACAO" },
+            { question: "O que a escala Richter mede?", answer: "TERREMOTOS" }, // Duas respostas "TERREMOTOS"
+
+            // Categoria: História e Cultura (41-60)
+            { question: "Em que ano a Segunda Guerra Mundial terminou?", answer: "1945" },
+            { question: "Quem foi o primeiro presidente dos Estados Unidos?", answer: "GEORGE WASHINGTON" },
+            { question: "Qual faraó construiu a Grande Pirâmide de Gizé?", answer: "QUEOPS" },
+            { question: "Quem pintou a Mona Lisa?", answer: "LEONARDO DA VINCI" },
+            { question: "Quem escreveu 'Romeu e Julieta'?", answer: "SHAKESPEARE" },
+            { question: "Em que ano o homem pisou na Lua pela primeira vez?", answer: "1969" },
+            { question: "Qual invenção é creditada a Thomas Edison?", answer: "LAMPADA" },
+            { question: "Qual império construiu Machu Picchu?", answer: "INCA" },
+            { question: "Quem liderou a Revolução Russa de 1917?", answer: "LENIN" },
+            { question: "Em que cidade o Titanic foi construído?", answer: "BELFAST" },
+            { question: "Qual filósofo grego foi mestre de Alexandre, o Grande?", answer: "ARISTOTELES" },
+            { question: "Quem foi a primeira mulher a ganhar um Prêmio Nobel?", answer: "MARIE CURIE" },
+            { question: "Qual é o nome do cavalo de Dom Quixote?", answer: "ROCINANTE" },
+            { question: "Qual instrumento musical é conhecido como 'Rei dos Instrumentos'?", answer: "ORGAO" },
+            { question: "Quem foi o ditador da Alemanha durante a Segunda Guerra Mundial?", answer: "HITLER" },
+            { question: "Quem foi o primeiro imperador romano?", answer: "AUGUSTO" },
+            { question: "Qual foi o primeiro livro impresso por Gutenberg?", answer: "BIBLIA" },
+            { question: "Qual deus grego era o deus do mar?", answer: "POSEIDON" },
+            { question: "Qual o nome do famoso navio usado por Charles Darwin?", answer: "BEAGLE" },
+            { question: "Quem escreveu 'Dom Casmurro'?", answer: "MACHADO DE ASSIS" },
+
+            // Categoria: Esportes e Entretenimento (61-80)
+            { question: "Quantos jogadores um time de futebol tem em campo?", answer: "11" },
+            { question: "Qual país sediou a Copa do Mundo de 2014?", answer: "BRASIL" },
+            { question: "Qual é o esporte mais popular do mundo?", answer: "FUTEBOL" },
+            { question: "Quantas argolas há no símbolo olímpico?", answer: "5" },
+            { question: "Qual tenista detém o recorde de mais títulos de Grand Slam (masculino)?", answer: "NADAL" }, // (Depende do ano, mas Nadal é uma resposta forte)
+            { question: "Em que esporte Michael Jordan se destacou?", answer: "BASQUETE" },
+            { question: "Qual é o nome do criador do Mickey Mouse?", answer: "WALT DISNEY" },
+            { question: "Qual foi o primeiro filme da Disney a cores?", answer: "BRANCA DE NEVE" },
+            { question: "Qual é o nome da varinha de Harry Potter?", answer: "AZEVINHO" }, // Material
+            { question: "Qual é a cor da bandeira de Fórmula 1 para indicar desclassificação?", answer: "PRETA" },
+            { question: "Quem cantou a música 'Bohemian Rhapsody'?", answer: "QUEEN" },
+            { question: "Em que ano foi lançado o primeiro filme de Star Wars?", answer: "1977" },
+            { question: "Quem é o super-herói conhecido como 'Homem de Aço'?", answer: "SUPERMAN" },
+            { question: "Qual ator interpretou James Bond mais vezes?", answer: "ROGER MOORE" },
+            { question: "Qual a cidade-sede dos Jogos Olímpicos de 2016?", answer: "RIO DE JANEIRO" },
+            { question: "Qual animal é o mascote da Disney chamado Pateta?", answer: "CACHORRO" },
+            { question: "Qual o nome do mago em 'O Senhor dos Anéis'?", answer: "GANDALF" },
+            { question: "Em que esporte se usa o termo 'home run'?", answer: "BASEBOL" },
+            { question: "Qual país ganhou mais Copas do Mundo?", answer: "BRASIL" },
+            { question: "Qual o nome do principal rival do Batman?", answer: "CORINGA" },
+
+            // Categoria: Miscelânea e Tecnologia (81-100)
+            { question: "Qual é a moeda oficial do Japão?", answer: "IENE" },
+            { question: "O que significa 'WWW' na internet?", answer: "WORLD WIDE WEB" },
+            { question: "Quem é o CEO atual da Tesla?", answer: "ELON MUSK" },
+            { question: "Qual o nome da assistente virtual da Apple?", answer: "SIRI" },
+            { question: "Qual é a maior rede social do mundo?", answer: "FACEBOOK" },
+            { question: "Qual o nome da linguagem de programação mais usada para desenvolvimento web?", answer: "JAVASCRIPT" },
+            { question: "Qual a capital do estado de São Paulo?", answer: "SAO PAULO" },
+            { question: "Quantos lados tem um heptágono?", answer: "7" },
+            { question: "Qual o nome do maior animal do planeta?", answer: "BALEIA AZUL" },
+            { question: "Qual o nome do maior osso do corpo humano?", answer: "FEMUR" },
+            { question: "Qual é o único número par primo?", answer: "2" },
+            { question: "Quantas cores primárias existem (aditivas)?", answer: "3" },
+            { question: "Qual o nome do gás usado em balões que flutuam?", answer: "HELIO" },
+            { question: "Qual a doença causada pela falta de vitamina C?", answer: "ESCORBUTO" },
+            { question: "Qual o nome do instrumento usado para medir a pressão arterial?", answer: "ESFIGMOMANOMETRO" },
+            { question: "Qual é o símbolo do real brasileiro?", answer: "R$" },
+            { question: "Qual o nome da parte do cérebro responsável pela memória e aprendizado?", answer: "HIPOCAMPO" },
+            { question: "Qual material é mais duro que o aço?", answer: "DIAMANTE" },
+            { question: "Quem inventou o telefone?", answer: "ALEXANDER GRAHAM BELL" },
+            { question: "Em que ano foi lançado o iPhone original?", answer: "2007" }
+        ];
+        
+        let CORRECT_ANSWER; 
+        let QUESTION_TEXT;
+        
+        let attempts = 0;
+        let gameActive = true;
+        
+        // --- 2. ELEMENTOS DO DOM ---
+        const questionBox = document.getElementById('question-box');
+        const guessInput = document.getElementById('guess-input');
+        const submitButton = document.getElementById('submit-button');
+        const feedbackDiv = document.getElementById('proximity-feedback');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const resultText = document.getElementById('result-text');
+        const statsText = document.getElementById('stats-text');
+
+        // --- 3. SELEÇÃO DIÁRIA DA PERGUNTA ---
+        
+        function seededRandom(seed) {
+            let x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        function getDailyQuestion() {
+            // Cria uma semente baseada no dia, mês e ano para garantir a mesma pergunta por 24h
+            const now = new Date();
+            const seed = now.getFullYear() * 1000 + (now.getMonth() + 1) * 50 + now.getDate();
+            
+            const randomIndex = Math.floor(seededRandom(seed) * QUESTION_POOL.length);
+            
+            return QUESTION_POOL[randomIndex];
+        }
+
+        // Seleciona a pergunta do dia
+        const dailyQuestion = getDailyQuestion();
+        QUESTION_TEXT = dailyQuestion.question;
+        CORRECT_ANSWER = dailyQuestion.answer;
+
+        // --- 4. LÓGICA DO CRONÔMETRO ---
+        let startTime;
+        let endTime;
+        let timerInterval;
+
+        function startTimer() {
+            if (timerInterval) return;
+            startTime = Date.now();
+        }
+
+        function stopTimer() {
+            if (!startTime) return;
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            endTime = Date.now();
+        }
+
+        function getElapsedTime() {
+            const end = endTime || Date.now(); 
+            if (!startTime) return 0;
+            return (end - startTime) / 1000;
+        }
+
+
+        // --- 5. CÁLCULO DE PROXIMIDADE (Distância de Levenshtein) ---
+        
+        function normalizeString(str) {
+            // Remove acentos e caracteres não-alfabéticos
+            return str
+                .toUpperCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^A-Z0-9]/g, ''); // Mantém letras e números
+        }
+
+        function calculateProximity(guess) {
+            const normalizedGuess = normalizeString(guess);
+            const target = normalizeString(CORRECT_ANSWER);
+
+            if (normalizedGuess === target) return 100;
+            if (normalizedGuess.length === 0 || target.length === 0) return 0;
+
+            const m = normalizedGuess.length;
+            const n = target.length;
+            
+            const dp = Array(m + 1).fill(0).map(() => Array(n + 1).fill(0));
+
+            for (let i = 0; i <= m; i++) dp[i][0] = i;
+            for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    const cost = (normalizedGuess[i - 1] === target[j - 1]) ? 0 : 1;
+                    dp[i][j] = Math.min(
+                        dp[i - 1][j] + 1,
+                        dp[i][j - 1] + 1,
+                        dp[i - 1][j - 1] + cost
+                    );
+                }
+            }
+
+            const distance = dp[m][n];
+            const maxLen = Math.max(m, n);
+            let proximity = Math.round(100 * (1 - distance / maxLen));
+            
+            proximity = Math.min(99, Math.max(0, proximity));
+            
+            return proximity;
+        }
+
+        // --- 6. FUNÇÕES DE INTERFACE E LÓGICA DO JOGO ---
+
+        function updateFeedback(proximity) {
+            const hue = (proximity / 100) * 120;
+            feedbackDiv.style.backgroundColor = `hsl(${hue}, 80%, 85%)`;
+            feedbackDiv.style.border = 'none';
+            feedbackDiv.textContent = `Proximidade: ${proximity}%`;
+            
+            feedbackDiv.style.boxShadow = `0 0 5px rgba(0, 0, 0, 0.2)`;
+            setTimeout(() => feedbackDiv.style.boxShadow = 'none', 500);
+        }
+
+        function checkGuess() {
+            if (!gameActive) return;
+            
+            const guess = guessInput.value.trim();
+            if (guess.length === 0) return;
+
+            if (attempts === 0) {
+                startTimer();
+            }
+
+            const proximity = calculateProximity(guess);
+            attempts++;
+            
+            updateFeedback(proximity);
+            
+            if (proximity === 100) {
+                gameActive = false;
+                stopTimer();
+                showResultsModal(true);
+            }
+            
+            guessInput.value = '';
+            guessInput.focus();
+        }
+
+        // --- 7. FUNÇÕES DO MODAL/RESULTADO ---
+
+        function showResultsModal(isWinner) {
+            stopTimer();
+            submitButton.disabled = true;
+            
+            const timeTaken = getElapsedTime();
+
+            if (isWinner) {
+                resultText.textContent = "🥳 ORDEM PERFEITA! VOCÊ GANHOU!";
+                resultText.style.color = 'var(--success-color)';
+            } else {
+                resultText.textContent = "Fim de Jogo. Tente amanhã!";
+                resultText.style.color = 'var(--danger-color)';
+            }
+            
+            statsText.innerHTML = `
+                ⏱️ Tempo Total: ${timeTaken.toFixed(2)}s<br>
+                ❌ Tentativas: ${attempts}<br>
+                A resposta era: **${CORRECT_ANSWER}**
+            `;
+
+            modalOverlay.style.display = 'flex';
+        }
+        
+        // FUNÇÕES GLOBAIS (Para serem chamadas pelo HTML)
+        window.closeModal = function() {
+            location.reload(); 
+        }
+
+        window.shareResult = function() {
+            const timeString = getElapsedTime().toFixed(2) + 's';
+            const errors = attempts - 1;
+            
+            let shareText = `🧠 O QUASE: ${QUESTION_TEXT}\n`;
+            shareText += `⏱️ ${timeString}\n`;
+            shareText += `❌ ${errors} erros\n`;
+            shareText += `🔥 Jogue: ${window.location.href}\n`;
+            
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(shareText);
+                alert("Resultado copiado para a área de transferência! Compartilhe seu desempenho!");
+            } else {
+                alert("Navegador não suporta a cópia automática. O texto é: " + shareText);
+            }
+        }
+
+        // --- 8. INICIALIZAÇÃO E EVENT LISTENERS ---
+
+        function initialize() {
+            questionBox.textContent = QUESTION_TEXT; 
+            
+            submitButton.addEventListener('click', checkGuess);
+            guessInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    checkGuess();
+                }
+            });
+            
+            feedbackDiv.textContent = 'Aguardando seu primeiro palpite...';
+            guessInput.focus();
+        }
+
+        initialize();
+    </script>
+</body>
+</html>
